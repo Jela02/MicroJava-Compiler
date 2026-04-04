@@ -410,15 +410,16 @@ public class SemAnalyzer extends VisitorAdaptor {
 		Obj arrObj = Tab.find(designator.getI1());
 		if(arrObj == Tab.noObj) {
 			designator.obj = Tab.noObj;
-		}else if((arrObj.getKind() != Obj.Var
-			|| arrObj.getType().getKind() != Struct.Array) && arrObj.getType().getKind()!= Struct.Enum
+		}else if(arrObj.getType().getKind() == Struct.Enum){
+			designator.obj = Tab.noObj;
+		}
+		else if(arrObj.getKind() != Obj.Var
+			|| arrObj.getType().getKind() != Struct.Array 
 			) {
 		report_error("Neadekvatna promjenljiva " + designator.getI1(), designator);
 		designator.obj = Tab.noObj;
 		}else if(arrObj.getType().getKind() == Struct.Array) {
 			designator.obj = arrObj;
-		}else {
-			arrObj = Tab.noObj;
 		}
 		
 	}

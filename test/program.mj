@@ -2,7 +2,7 @@
 
 program test301
 
-//enum Broj {JEDAN, DVA, PET = 5, DESET = 10}
+enum Broj {JEDAN, DVA, PET = 5, DESET = 10}
 int niz[];
 int a;
 int b;
@@ -14,7 +14,9 @@ int b;
 		niz[3] = 2;
 		a = niz[3];
 		print(a);
-		//print(b);
+		print(eol);
+		b = Broj.DESET;
+		print(b);
 	}
 }
 
