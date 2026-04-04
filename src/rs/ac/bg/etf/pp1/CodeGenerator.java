@@ -70,7 +70,7 @@ public class CodeGenerator extends VisitorAdaptor
 		Code.store(stmt.getDesignator().obj);
 	}
 	
-	// gdje god se desi expr, ta vrijenost ide na stek kada se visituje 
+	// gdje god se desi expr, ta vrijenost ide na stek kada se vizituje 
 	@Override
 	public void visit(Factor_Num fact) {
 		Code.loadConst(fact.getN1()); // ucitaj konstantu gura konstantu na stek 
@@ -101,6 +101,12 @@ public class CodeGenerator extends VisitorAdaptor
 		}else {
 			Code.put(1);
 		}
+	}
+	@Override
+	public void visit(Factor_FuncCall factor) {
+		int offset = factor.getDesignator().obj.getAdr() - Code.pc; // prije Code.call jer ce Code.put uvecati pc i skocilo bi se na prvi operand
+		Code.put(Code.call);
+		Code.put2(offset);
 	}
 	
 	@Override
@@ -141,7 +147,15 @@ public class CodeGenerator extends VisitorAdaptor
 		Code.put(Code.sub);
 		Code.store(ds.getDesignator().obj);
 	}
-	
+	@Override
+	public void visit(DesignatorStatement_ActPars ds) {
+		int offset = ds.getDesignator().obj.getAdr() - Code.pc; // prije Code.call jer ce Code.put uvecati pc i skocilo bi se na prvi operand
+		Code.put(Code.call);
+		Code.put2(offset);
+		if(ds.getDesignator().obj.getType() != Tab.noType) {
+			Code.put(Code.pop);
+		}
+	}
 	
 	@Override
 	public void visit(AddopTermList_add atla) {
