@@ -103,15 +103,18 @@ public class CodeGenerator extends VisitorAdaptor
 		}
 	}
 	
-
+	@Override
+	public void visit(DesignatorAccessFieldName designator) {
+		if(designator.obj.getType().getKind() == Struct.Array) Code.load(designator.obj);
+	}
 	@Override
 	public void visit(DesignatorArrayName designator) {
 		Code.load(designator.obj);
 	}
 	@Override
 	public void visit(Designator_Dot designator) {// vrati se na ovo 
-		Code.put(Code.arraylength);
-		
+		if(designator.getAccessModifierName() instanceof Len_Access) Code.put(Code.arraylength);
+		else Code.load(designator.obj);
 	}
 
 	@Override

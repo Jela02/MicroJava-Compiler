@@ -2,7 +2,7 @@
 
 program test301
 
-
+//enum Broj {JEDAN, DVA, PET = 5, DESET = 10}
 int niz[];
 int a;
 int b;
@@ -13,10 +13,8 @@ int b;
 		niz = new int[5];
 		niz[3] = 2;
 		a = niz[3];
-		b = a;
 		print(a);
-		print(eol);
-		print(niz.length);
+		//print(b);
 	}
 }
 

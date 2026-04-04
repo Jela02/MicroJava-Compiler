@@ -360,37 +360,37 @@ public class SemAnalyzer extends VisitorAdaptor {
 	/*FACTORs -----------------*/
 	@Override
 	public void visit(Designator_Dot designator) {
-		var am = designator.getAccessModifierName();
-		var currentObj = Tab.find(designator.getDesignatorArrayName().getI1());	
-		if(am instanceof Enum_Access) {
+		var currentObj = Tab.find(designator.getDesignatorAccessFieldName().getI1());
+		var currentAccessField = designator.getAccessModifierName();	
+		if(currentAccessField instanceof Enum_Access) {
 				
-			var enumName = designator.getAccessModifierName();
+			var currentAccessFieldName = ((Enum_Access)designator.getAccessModifierName()).getI1();
 			
 			if(currentObj == Tab.noObj) {
 				report_error("Pristup nedefinisanoj varijabli " + currentObj.getName(), designator );
 				designator.obj = Tab.noObj;
 			}else if(currentObj.getType().getKind() != Struct.Enum) {
-				report_error("Nemoguc pristup" + designator.getDesignatorArrayName().getI1(), designator );
+				report_error("Nemoguc pristup", designator );
 				designator.obj = Tab.noObj;
 			}
 			else {
 				Collection<Obj> enumVars = currentObj.getLocalSymbols();
 				Boolean found = false;
 				for(Obj node : enumVars) {
-					if(node.getName().equals(enumName)) {
+					if(node.getName().equals(currentAccessFieldName)) {
 						found = true;
-						report_info("nasla sam " + enumName, designator);
+						report_info("nasla sam " + currentAccessFieldName, designator);
 						designator.obj = node;
 						break;
 					}
 		
 				}
 				if (!found) {
-					report_error("Pristup nedefinisanom enum clanu " + enumName, designator);
+					report_error("Pristup nedefinisanom enum clanu " + currentAccessFieldName, designator);
 					designator.obj = Tab.noObj;
 				}
 			}
-		}else if(am instanceof Len_Access) {
+		}else if(currentAccessField instanceof Len_Access) {
 			if(currentObj == Tab.noObj) {
 				designator.obj = Tab.noObj;
 				report_error("Nepostojeci niz", designator);
@@ -404,6 +404,23 @@ public class SemAnalyzer extends VisitorAdaptor {
 				report_info("Pristup duzini niza " + lenObj.getName(), designator);
 			}
 		}
+	}
+	@Override
+	public void visit(DesignatorAccessFieldName designator) {
+		Obj arrObj = Tab.find(designator.getI1());
+		if(arrObj == Tab.noObj) {
+			designator.obj = Tab.noObj;
+		}else if((arrObj.getKind() != Obj.Var
+			|| arrObj.getType().getKind() != Struct.Array) && arrObj.getType().getKind()!= Struct.Enum
+			) {
+		report_error("Neadekvatna promjenljiva " + designator.getI1(), designator);
+		designator.obj = Tab.noObj;
+		}else if(arrObj.getType().getKind() == Struct.Array) {
+			designator.obj = arrObj;
+		}else {
+			arrObj = Tab.noObj;
+		}
+		
 	}
 	@Override
 	public void visit(Factor_Num numFactor) {
@@ -503,6 +520,7 @@ public class SemAnalyzer extends VisitorAdaptor {
 	}
 	
 	// expr
+	
 	@Override
 	public void visit(MulopFactorList_factor factor) {
 		factor.struct = factor.getFactor().struct;
@@ -575,12 +593,21 @@ public class SemAnalyzer extends VisitorAdaptor {
 	@Override
 	public void visit(DesignatorStatement_assign statement) {
 		var kind = statement.getDesignator().obj.getKind();
+		Struct exprType = statement.getExpr().struct;
+		Struct destType = statement.getDesignator().obj.getType();
 		if(kind != Obj.Var && kind != Obj.Elem) {
 			report_error("Dodjela u neadekvatnu promjenljivun" +statement.getDesignator().obj.getName(), statement);
-		}else if (!statement.getExpr().struct.assignableTo(statement.getDesignator().obj.getType())){
-			report_error("Neadekvatna dodjela vrijednosti u promjenljivu " + statement.getDesignator().obj.getName(), statement );
-		}
+		}else 	if (
+			    !exprType.assignableTo(destType) &&
+			    !(exprType.getKind() == Struct.Enum && destType.equals(Tab.intType))
+			) {
+			    report_error("Neadekvatna dodjela vrijednosti u promjenljivu " 
+			        + statement.getDesignator().obj.getName(), statement);
+			}
 	}
+
+
+
 	public void visit(DesignatorStatement_inc statement) {
 		var type = statement.getDesignator().obj.getType();
 		var kind = statement.getDesignator().obj.getKind();
@@ -804,5 +831,6 @@ public class SemAnalyzer extends VisitorAdaptor {
 	}
 	
 	
+
 	
 }
