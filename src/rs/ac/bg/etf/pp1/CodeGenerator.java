@@ -6,6 +6,7 @@ import rs.ac.bg.etf.pp1.ast.*;
 import rs.etf.pp1.mj.runtime.Code;
 import rs.etf.pp1.symboltable.Tab;
 import rs.etf.pp1.symboltable.concepts.Obj;
+import rs.etf.pp1.symboltable.concepts.Struct;
 
 public class CodeGenerator extends VisitorAdaptor 
 {
@@ -61,7 +62,7 @@ public class CodeGenerator extends VisitorAdaptor
 		Code.put(Code.return_);
 	}
 	@Override 
-	public void visit (Statement_read stmt) {
+	public void visit(Statement_read stmt) {
 		if (stmt.getDesignator().obj.getType().equals(Tab.charType))
 			Code.put(Code.bread);
 		else
@@ -84,7 +85,7 @@ public class CodeGenerator extends VisitorAdaptor
 	}
 	@Override
 	public void visit(Factor_Designator fact) {
-		Code.load(fact.getDesignator().obj);
+		if (!(fact.getDesignator() instanceof Designator_Dot)) Code.load(fact.getDesignator().obj);
 	}
 	@Override
 	public void visit(Factor factor) {
@@ -108,10 +109,11 @@ public class CodeGenerator extends VisitorAdaptor
 		Code.load(designator.obj);
 	}
 	@Override
-	public void visit(Designator_ArrayLen designator) {// vrati se na ovo 
-		Code.load(designator.obj);
+	public void visit(Designator_Dot designator) {// vrati se na ovo 
 		Code.put(Code.arraylength);
+		
 	}
+
 	@Override
 	public void visit(DesignatorStatement_assign ds) {
 		Code.store(ds.getDesignator().obj);

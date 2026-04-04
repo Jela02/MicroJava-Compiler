@@ -84,9 +84,8 @@ nonterminal EnumElemList, EnumElem, ElseToken, EnumDeclName;
 nonterminal ProgramName, ActParsBegin, CaseBegin;
 nonterminal ForInitializer, ForCondition, ForPostStatement;
 
-
 nonterminal rs.etf.pp1.symboltable.concepts.Obj
-	Designator, DesignatorArrayName, MethodName;
+	Designator, DesignatorArrayName, MethodName,DesignatorArrayEnumName, AccessModifierName;
 	
 nonterminal rs.etf.pp1.symboltable.concepts.Struct
 	Expr, ExprTern, ExprNonTern, ExprList, Factor, Term, ActPars, ActPar, ActParMore, CondFact, FactorSub, MulopFactorList, AddopTermList, ReturnType, CondTerm, CondTermList, CondFactList, Condition, Type;
@@ -331,14 +330,15 @@ ActPar ::= (ActPar) Expr;
 				
 Designator ::= 	(Designator_Ident) IDENT
 				|
-				(Designator_MemberAccess) IDENT DOT IDENT
+				(Designator_Dot) DesignatorArrayName DOT AccessModifierName
 				|
 				(Designator_ArrayAccess) DesignatorArrayName LBRACKET Expr RBRACKET
-				|
-				(Designator_ArrayLen) IDENT DOT LEN
 				; 
 
-				
+AccessModifierName ::= 	(Enum_Access) IDENT
+						|
+						(Len_Access) LEN
+						;				
 DesignatorArrayName ::= (DesignatorArrayName) IDENT;
 
 

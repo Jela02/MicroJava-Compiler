@@ -325,55 +325,7 @@ public class SemAnalyzer extends VisitorAdaptor {
 			
 		}}
 	}
-	@Override
-	public void visit(Designator_MemberAccess designator) {
-		var currentObj = Tab.find(designator.getI1());		
-		var enumName = designator.getI2();
-		
-		if(currentObj == Tab.noObj) {
-			report_error("Pristup nedefinisanoj varijabli " + currentObj.getName(), designator );
-			designator.obj = Tab.noObj;
-		}else if(currentObj.getType().getKind() != Struct.Enum) {
-			report_error("Nemoguc pristup" + designator.getI1(), designator );
-			designator.obj = Tab.noObj;
-		}
-		else {
-			Collection<Obj> enumVars = currentObj.getLocalSymbols();
-			Boolean found = false;
-			for(Obj node : enumVars) {
-				if(node.getName().equals(enumName)) {
-					found = true;
-					report_info("nasla sam " + enumName, designator);
-					designator.obj = node;
-					break;
-				}
-	
-			}
-			if (!found) {
-				report_error("Pristup nedefinisanom enum clanu " + enumName, designator);
-				designator.obj = Tab.noObj;
-			}
-		}
 
-	}
-	@Override
-	public void visit(Designator_ArrayLen designator) {
-		var currentObj = Tab.find(designator.getI1());	
-		if(currentObj == Tab.noObj) {
-			designator.obj = Tab.noObj;
-			report_error("Nepostojeci niz", designator);
-		}
-		else if(currentObj.getType().getKind() != Struct.Array) {
-			designator.obj = Tab.noObj;
-			report_error("Nemoguce izvrsiti metodu length nad ovim tipom podataka", designator);
-		} else {
-			Obj lenObj = new Obj(Obj.Var, currentObj.getName() +".length",Tab.intType);
-
-			designator.obj = lenObj;
-			report_info("Pristup duzini niza " + lenObj.getName(), designator);
-		}
-		
-	}
 	@Override
 	public void visit(DesignatorArrayName designatorArrayName) {
 		Obj arrObj = Tab.find(designatorArrayName.getI1());
@@ -406,8 +358,53 @@ public class SemAnalyzer extends VisitorAdaptor {
 	}
 	
 	/*FACTORs -----------------*/
-	
-	
+	@Override
+	public void visit(Designator_Dot designator) {
+		var am = designator.getAccessModifierName();
+		var currentObj = Tab.find(designator.getDesignatorArrayName().getI1());	
+		if(am instanceof Enum_Access) {
+				
+			var enumName = designator.getAccessModifierName();
+			
+			if(currentObj == Tab.noObj) {
+				report_error("Pristup nedefinisanoj varijabli " + currentObj.getName(), designator );
+				designator.obj = Tab.noObj;
+			}else if(currentObj.getType().getKind() != Struct.Enum) {
+				report_error("Nemoguc pristup" + designator.getDesignatorArrayName().getI1(), designator );
+				designator.obj = Tab.noObj;
+			}
+			else {
+				Collection<Obj> enumVars = currentObj.getLocalSymbols();
+				Boolean found = false;
+				for(Obj node : enumVars) {
+					if(node.getName().equals(enumName)) {
+						found = true;
+						report_info("nasla sam " + enumName, designator);
+						designator.obj = node;
+						break;
+					}
+		
+				}
+				if (!found) {
+					report_error("Pristup nedefinisanom enum clanu " + enumName, designator);
+					designator.obj = Tab.noObj;
+				}
+			}
+		}else if(am instanceof Len_Access) {
+			if(currentObj == Tab.noObj) {
+				designator.obj = Tab.noObj;
+				report_error("Nepostojeci niz", designator);
+			}
+			else if(currentObj.getType().getKind() != Struct.Array) {
+				designator.obj = Tab.noObj;
+				report_error("Nemoguce izvrsiti metodu length nad ovim tipom podataka", designator);
+			} else {
+				Obj lenObj = new Obj(Obj.Var, currentObj.getName() +".length",Tab.intType);
+				designator.obj = lenObj;
+				report_info("Pristup duzini niza " + lenObj.getName(), designator);
+			}
+		}
+	}
 	@Override
 	public void visit(Factor_Num numFactor) {
 		numFactor.struct = Tab.intType;

@@ -2,20 +2,21 @@
 
 program test301
 
-enum Broj { NULA, JEDAN, PET=5, DESET=10}
-
-const int nula = 0;
-const int jedan = 1;
-const int pet = 5;
 
 int niz[];
 int a;
+int b;
 	
 {
 	void main()		
 	{
 		niz = new int[5];
-		a = niz.length; // 3
+		niz[3] = 2;
+		a = niz[3];
+		b = a;
+		print(a);
+		print(eol);
+		print(niz.length);
 	}
 }
 
