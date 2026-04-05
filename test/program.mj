@@ -3,13 +3,14 @@
 program test301
 
 {
-	int f(int x){
-		return x;
-	}
+
 	void main()	int i;
 	{
-		print(f(1));
-		print(f(7));
+		 i = 3;
+		 if (i == 2 && i <= 3)
+		 	print(1);
+		 else 
+		 	print(2);
 	}
 }
 

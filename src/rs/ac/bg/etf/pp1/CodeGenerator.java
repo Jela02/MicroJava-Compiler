@@ -11,10 +11,28 @@ import rs.etf.pp1.symboltable.concepts.Struct;
 public class CodeGenerator extends VisitorAdaptor 
 {
 	private int mainPC;
+	private Stack<Integer> skipCondFact = new Stack<>();
+	private Stack<Integer> skipCondition = new Stack<>();
+	private int skipThen;
+	private int skipElse;
 	
-
 	public int getMainPc() {
 		return this.mainPC;
+	}
+	private int returnRelop(Relop relop) {
+		if(relop instanceof Relop_eq) {
+			return Code.eq;
+		}else if(relop instanceof Relop_neq) {
+			return Code.ne;
+		}else if(relop instanceof Relop_gt) {
+			return Code.gt;
+		}else if(relop instanceof Relop_gte) {
+			return Code.ge;
+		}else if(relop instanceof Relop_lt) {
+			return Code.lt;
+		}else if(relop instanceof Relop_lte) {
+			return Code.le;
+		}else return 0;
 	}
 	
 	@Override
@@ -31,7 +49,6 @@ public class CodeGenerator extends VisitorAdaptor
 		Code.put(Code.exit);
 		Code.put(Code.return_);
 	}
-	
 	
 	@Override 
 	public void visit(Statement_printExpr stmt) {
@@ -68,6 +85,24 @@ public class CodeGenerator extends VisitorAdaptor
 		else
 			Code.put(Code.read);
 		Code.store(stmt.getDesignator().obj);
+	}
+	@Override
+	public void visit(Statement_if stmt) {
+		Code.fixup(skipThen);
+	}
+	@Override
+	public void visit(Statement_ifElse stmt) {
+		//netacne 
+		Code.fixup(skipElse);
+		//netacne + tacne 
+		
+	}
+	@Override 
+	public void visit(ElseToken elseToken) {
+		//tacne
+		Code.putJump(0);// besuslovno bacamo tacne jer one preskacu ovaj else
+		skipElse =  Code.pc - 2;
+		Code.fixup(skipThen);
 	}
 	
 	// gdje god se desi expr, ta vrijenost ide na stek kada se vizituje 
@@ -176,6 +211,42 @@ public class CodeGenerator extends VisitorAdaptor
 		}
 	}
 	
-	
+	@Override
+	public void visit(CondFact_e condFact) {
+		Code.loadConst(0);
+		Code.putFalseJump(Code.ne, 0); // kontra uslov od ifa 
+		skipCondFact.push(Code.pc - 2); // vrati se dva bajta unazad na drugu rijec prethodne instrukcije
+	}
+	@Override
+	public void visit(CondFact_add condFact) {
+		Code.putFalseJump(returnRelop(condFact.getRelop()), 0); // kontra uslov od ifa 
+		skipCondFact.push(Code.pc - 2); // vrati se dva bajta unazad na drugu rijec prethodne instrukcije
+	}
+	@Override
+	public void visit(CondTerm condTerm) {
+		//jedan condTerm je kraj jednog ora ali je pocetak sljedeceg
+		//tacne ulaze jer su one prosle cijeli jedan OR
+		Code.putJump(0);// ne znam gdje skacem jer nisam dosla do THEN 
+		skipCondition.push(Code.pc - 2);
+		// ovdje vracam netacne jer je ispod mene sljedeci or 
+		while(!skipCondFact.empty()) {
+			Code.fixup(skipCondFact.pop());
+		}	
+	}
+	@Override
+	public void visit(Condition condition) {
+		// netscni dolaze na ulaz conditions 
+		//sve netacne sigurno dolaze ovdje
+		Code.putJump(0);// baci ih na else.. nemaju sansu da budu vise tacne jer nema vise orova
+		// vrati tacne
+		skipThen = Code.pc - 2;
+		///THEN 
+		// ovdje vrati sve one koje su bile tacne
+		while(!skipCondition.empty()) {
+			Code.fixup(skipCondition.pop());
+		}
+		//nastavlja tacna
+		
+	}
 
 }

@@ -67,7 +67,6 @@ public class SemAnalyzer extends VisitorAdaptor {
 		currentProgram = Tab.insert(Obj.Prog, programName.getI1(), Tab.noType);
 		Tab.openScope();
 	}
-	
 	@Override
 	public void visit(Program program) {
 		this.nVars = Tab.currentScope().getnVars(); // dohvatam broj glob promjenljivih koje su mi potrebne za generisanje koda 
@@ -103,13 +102,11 @@ public class SemAnalyzer extends VisitorAdaptor {
 		constant = constant_n.getN1();
 		constantType = Tab.intType;
 	}
-	
 	@Override
 	public void visit(Constant_c constant_c) {
 		constant = constant_c.getC1();
 		constantType = Tab.charType;
 	}
-	
 	@Override
 	public void visit(Constant_b constant_b) {
 		constant = constant_b.getB1();
@@ -149,7 +146,6 @@ public class SemAnalyzer extends VisitorAdaptor {
 			report_error("Dvostruka definicija varijable: " + varDecl_var.getI1(), varDecl_var);
 		}
 	}
-
 	@Override
 	public void visit(VarDecl_array varDecl_array) {
 		Obj varObj = null;
@@ -191,7 +187,6 @@ public class SemAnalyzer extends VisitorAdaptor {
 	public void visit(ReturnType_void returnType_void) {
 		currentType = Tab.noType;
 	}
-	
 	@Override 
 	public void visit(ReturnType rt) {
 		rt.struct = currentType;
@@ -220,7 +215,6 @@ public class SemAnalyzer extends VisitorAdaptor {
 			report_error("Dvostruka definicija formalnog parametra: " + formParamUnit_var.getI2(), formParamUnit_var);
 		}
 	}
-
 	@Override
 	public void visit(FormParamUnit_array formParamUnit_array) {
 		Obj varObj = null;
@@ -423,11 +417,11 @@ public class SemAnalyzer extends VisitorAdaptor {
 		}
 		
 	}
+	
 	@Override
 	public void visit(Factor_Num numFactor) {
 		numFactor.struct = Tab.intType;
 	}
-	
 	@Override
 	public void visit(Factor_Char charFactor) {
 		charFactor.struct = Tab.charType;
@@ -591,6 +585,8 @@ public class SemAnalyzer extends VisitorAdaptor {
 	
 	/*Designator Statements*/
 	
+	
+	
 	@Override
 	public void visit(DesignatorStatement_assign statement) {
 		var kind = statement.getDesignator().obj.getKind();
@@ -606,9 +602,6 @@ public class SemAnalyzer extends VisitorAdaptor {
 			        + statement.getDesignator().obj.getName(), statement);
 			}
 	}
-
-
-
 	public void visit(DesignatorStatement_inc statement) {
 		var type = statement.getDesignator().obj.getType();
 		var kind = statement.getDesignator().obj.getKind();
@@ -665,6 +658,8 @@ public class SemAnalyzer extends VisitorAdaptor {
 		
 	}
 	
+	
+	
 	public void visit(Statement_read statement) {
 		var type = statement.getDesignator().obj.getType();
 		var kind = statement.getDesignator().obj.getKind();
@@ -681,7 +676,6 @@ public class SemAnalyzer extends VisitorAdaptor {
 			report_error("Neodgovarjajuci tip promjenljive za print", statement);
 		}
 	}
-	
 	public void visit(Statement_printExprWithNum statement) {
 		var type = statement.getExpr().struct;
 		if (!type.equals(Tab.intType) && !type.equals(Tab.charType) && !type.equals(boolType) ){
@@ -750,6 +744,8 @@ public class SemAnalyzer extends VisitorAdaptor {
 	public void visit(ForPostStatement_DesignatorStatement forPostStatement) {
 		loopCnt++;
 	}
+	
+	
 	
 	/*Conditions*/
 	@Override
