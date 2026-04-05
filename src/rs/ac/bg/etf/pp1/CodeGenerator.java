@@ -16,6 +16,22 @@ public class CodeGenerator extends VisitorAdaptor
 	private int skipThen;
 	private int skipElse;
 	
+	public CodeGenerator() {
+		generateOrdMethod();
+	}
+	private static void	generateOrdMethod() {
+		Obj ordObj = Tab.find("ord");
+		ordObj.setAdr(Code.pc);
+		Code.put(Code.enter);
+		Code.put(1);
+		Code.put(1);
+		Code.put(Code.load_n);
+		Code.put(Code.exit);
+		Code.put(Code.return_);
+	}
+	private static void generatePreDefinedMethods() {
+		generateOrdMethod();
+	}
 	public int getMainPc() {
 		return this.mainPC;
 	}
