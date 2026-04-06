@@ -83,7 +83,7 @@ nonterminal Unary, SwitchToken;
 nonterminal EnumElemList, EnumElem, ElseToken, EnumDeclName;
 nonterminal ProgramName, ActParsBegin, CaseBegin;
 nonterminal ForInitializer, ForCondition, ForPostStatement;
-
+nonterminal ColonToken;
 
 nonterminal rs.etf.pp1.symboltable.concepts.Obj
 	Designator, DesignatorArrayName, MethodName,DesignatorArrayEnumName, AccessModifierName, DesignatorAccessField, DesignatorAccessFieldName;
@@ -260,7 +260,8 @@ CondFact ::= 	(CondFact_add) ExprNonTern Relop ExprNonTern
 Expr ::= 	(Expr_Tern) ExprTern			|
 			(Expr_NonTern) ExprNonTern
 			;
-ExprTern ::= (ExprTern) Condition QMARK Expr COLON Expr ;
+ExprTern ::= (ExprTern) Condition QMARK Expr ColonToken Expr ;
+ColonToken ::= (ColonToken) COLON;
 
 ExprNonTern ::= (ExprNonTern) AddopTermList;
 

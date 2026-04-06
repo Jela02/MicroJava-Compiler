@@ -15,6 +15,7 @@ public class CodeGenerator extends VisitorAdaptor
 	private Stack<Integer> skipCondition = new Stack<>();
 	private int skipThen;
 	private int skipElse;
+	private int skipColon;
 	
 	public CodeGenerator() {
 		generateOrdMethod();
@@ -29,9 +30,9 @@ public class CodeGenerator extends VisitorAdaptor
 		Code.put(Code.exit);
 		Code.put(Code.return_);
 	}
-	private static void generatePreDefinedMethods() {
+	/*private static void generatePreDefinedMethods() {
 		generateOrdMethod();
-	}
+	}*/
 	public int getMainPc() {
 		return this.mainPC;
 	}
@@ -113,13 +114,7 @@ public class CodeGenerator extends VisitorAdaptor
 		//netacne + tacne 
 		
 	}
-	@Override 
-	public void visit(ElseToken elseToken) {
-		//tacne
-		Code.putJump(0);// besuslovno bacamo tacne jer one preskacu ovaj else
-		skipElse =  Code.pc - 2;
-		Code.fixup(skipThen);
-	}
+
 	
 	// gdje god se desi expr, ta vrijenost ide na stek kada se vizituje 
 	@Override
@@ -227,6 +222,7 @@ public class CodeGenerator extends VisitorAdaptor
 		}
 	}
 	
+	//skokovi
 	@Override
 	public void visit(CondFact_e condFact) {
 		Code.loadConst(0);
@@ -262,7 +258,22 @@ public class CodeGenerator extends VisitorAdaptor
 			Code.fixup(skipCondition.pop());
 		}
 		//nastavlja tacna
-		
 	}
-
+	@Override 
+	public void visit(ElseToken elseToken) {
+		//tacne
+		Code.putJump(0);// besuslovno bacamo tacne jer one preskacu ovaj else
+		skipElse =  Code.pc - 2;
+		Code.fixup(skipThen);
+	}
+	@Override 
+	public void visit(ColonToken colonToken) {
+		Code.putJump(0);
+		skipColon = Code.pc - 2;
+		Code.fixup(skipThen);
+	}
+	@Override 
+	public void visit(ExprTern expr) {
+		Code.fixup(skipColon);
+	}
 }
