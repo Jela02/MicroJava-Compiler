@@ -281,6 +281,65 @@ public class CodeGenerator extends VisitorAdaptor
 	}
 
 
+	private Stack<Integer> forExitJump = new Stack<>();
+	private Stack<Integer> forBodyJump = new Stack<>();
+	private Stack<Integer> forPostStartAddr = new Stack<>();
+
+	@Override
+	public void visit(ForInitializer_DesignatorStatement forInit) {
+	    forConditionStartAddr = Code.pc; // PC je sada iza i=0, tj. 13 ✓
+	}
+
+	@Override
+	public void visit(ForInitializer_Epsilon forInit) {
+	    forConditionStartAddr = Code.pc; // Nema inicijalizacije, PC ostaje isti ✓
+	}
+
+
+	@Override
+	public void visit(ForCondition_Epsilon cond) {
+	    Code.putJump(0);                    // skoci na BODY
+	    forBodyJump.push(Code.pc - 2);
+	    forExitJump.push(-1);
+	    forPostStartAddr.push(Code.pc);     // post-statement pocinje ovdje (epsilon, znaci odmah)
+	}
+
+	@Override
+	public void visit(ForCondition_Condition cond) {
+	    Code.putJump(0);                    // skoci na BODY
+	    forBodyJump.push(Code.pc - 2);
+	    forExitJump.push(elseJumpStack.pop());
+	    forPostStartAddr.push(Code.pc);     // post-statement pocinje odmah ovdje
+	}
+
+	@Override
+	public void visit(ForPostStatement_DesignatorStatement statement) {
+	    // Post-statement je generisan, sada dodaj skok nazad na uslov
+	    Code.putJump(forConditionStartAddr);
+	    // Popravi body jump -> trenutni PC je pocetak BODY
+	    Code.fixup(forBodyJump.peek());
+	}
+
+	@Override
+	public void visit(ForPostStatement_Epsilon statement) {
+	    // Nema post-statementa, skok na uslov je na kraju tela (u Statement_for)
+	    // Popravi body jump -> trenutni PC je pocetak BODY
+	    Code.fixup(forBodyJump.peek());
+	}
+
+	@Override
+	public void visit(Statement_for stmt) {
+	    // Kraj tela - skoci na post-statement (ili direktno na uslov ako je epsilon)
+	    Code.putJump(forPostStartAddr.pop());
+	    
+	    // Popravi exit jump -> END (trenutni PC)
+	    int exitAddr = forExitJump.pop();
+	    if (exitAddr != -1) {
+	        Code.fixup(exitAddr);
+	    }
+	    forBodyJump.pop();
+	}
+
 	
 	
 }
