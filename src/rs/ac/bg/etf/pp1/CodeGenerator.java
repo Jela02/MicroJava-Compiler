@@ -13,9 +13,13 @@ public class CodeGenerator extends VisitorAdaptor
 	private int mainPC;
 	private Stack<Integer> skipCondFact = new Stack<>();
 	private Stack<Integer> skipCondition = new Stack<>();
+	private Stack<Integer> forAddrStack = new Stack<>();
+	private Stack<Integer> elseJumpStack = new Stack<>();
 	private int skipThen;
 	private int skipElse;
 	private int skipColon;
+	private int forConditionStartAddr;
+	private int endFor;
 	
 	public CodeGenerator() {
 		generateOrdMethod();
@@ -105,17 +109,16 @@ public class CodeGenerator extends VisitorAdaptor
 	}
 	@Override
 	public void visit(Statement_if stmt) {
-		Code.fixup(skipThen);
+		Code.fixup(elseJumpStack.pop());
 	}
 	@Override
 	public void visit(Statement_ifElse stmt) {
 		//netacne 
-		Code.fixup(skipElse);
+		Code.fixup(elseJumpStack.pop());
 		//netacne + tacne 
 		
 	}
 
-	
 	// gdje god se desi expr, ta vrijenost ide na stek kada se vizituje 
 	@Override
 	public void visit(Factor_Num fact) {
@@ -251,7 +254,7 @@ public class CodeGenerator extends VisitorAdaptor
 		//sve netacne sigurno dolaze ovdje
 		Code.putJump(0);// baci ih na else.. nemaju sansu da budu vise tacne jer nema vise orova
 		// vrati tacne
-		skipThen = Code.pc - 2;
+		elseJumpStack.push(Code.pc - 2);
 		///THEN 
 		// ovdje vrati sve one koje su bile tacne
 		while(!skipCondition.empty()) {
@@ -263,17 +266,21 @@ public class CodeGenerator extends VisitorAdaptor
 	public void visit(ElseToken elseToken) {
 		//tacne
 		Code.putJump(0);// besuslovno bacamo tacne jer one preskacu ovaj else
-		skipElse =  Code.pc - 2;
-		Code.fixup(skipThen);
+		Code.fixup(elseJumpStack.pop());
+		elseJumpStack.push(Code.pc-2);
 	}
 	@Override 
 	public void visit(ColonToken colonToken) {
 		Code.putJump(0);
-		skipColon = Code.pc - 2;
-		Code.fixup(skipThen);
+		Code.fixup(elseJumpStack.pop());
+		elseJumpStack.push(Code.pc - 2);
 	}
 	@Override 
 	public void visit(ExprTern expr) {
-		Code.fixup(skipColon);
+		Code.fixup(elseJumpStack.pop());
 	}
+
+
+	
+	
 }
