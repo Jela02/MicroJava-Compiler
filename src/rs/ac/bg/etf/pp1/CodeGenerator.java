@@ -1,5 +1,6 @@
 package rs.ac.bg.etf.pp1;
 
+import java.util.LinkedList;
 import java.util.Stack;
 
 import rs.ac.bg.etf.pp1.ast.*;
@@ -285,7 +286,9 @@ public class CodeGenerator extends VisitorAdaptor
 	private Stack<Integer> forBodyJump = new Stack<>();
 	private Stack<Integer> forPostStartAddr = new Stack<>();
 
+
 	@Override
+	
 	public void visit(ForInitializer_DesignatorStatement forInit) {
 	    forConditionStartAddr = Code.pc; // PC je sada iza i=0, tj. 13 ✓
 	}
@@ -294,7 +297,6 @@ public class CodeGenerator extends VisitorAdaptor
 	public void visit(ForInitializer_Epsilon forInit) {
 	    forConditionStartAddr = Code.pc; // Nema inicijalizacije, PC ostaje isti ✓
 	}
-
 
 	@Override
 	public void visit(ForCondition_Epsilon cond) {
@@ -330,16 +332,39 @@ public class CodeGenerator extends VisitorAdaptor
 	@Override
 	public void visit(Statement_for stmt) {
 	    // Kraj tela - skoci na post-statement (ili direktno na uslov ako je epsilon)
-	    Code.putJump(forPostStartAddr.pop());
-	    
+	    //Code.putJump(forPostStartAddr.pop());
+	    Code.putJump(forPostStartAddr.peek());
 	    // Popravi exit jump -> END (trenutni PC)
 	    int exitAddr = forExitJump.pop();
 	    if (exitAddr != -1) {
 	        Code.fixup(exitAddr);
 	    }
+	    while(!breakJumps.empty()) {
+	    	Code.fixup(breakJumps.pop());
+	    }
+	    int postAddr = forPostStartAddr.pop();
+	    while(!continueJumps.empty()) {
+	    	int jumpAddr = continueJumps.pop();
+	    	Code.put2(jumpAddr, postAddr - jumpAddr + 1);
+	    	
+	    }
 	    forBodyJump.pop();
 	}
 
-	
+	private Stack<Integer> breakJumps = new Stack<>();
+	private Stack<Integer> continueJumps = new Stack<>();
+
+	@Override
+	public void visit(Statement_break stmt) {
+	    Code.putJump(0);
+	    breakJumps.push(Code.pc - 2); // fixup na END
+	}
+
+	@Override
+	public void visit(Statement_continue stmt) {
+	    Code.putJump(0);
+	    continueJumps.push(Code.pc - 2); // fixup na POST
+	}
+
 	
 }
