@@ -61,21 +61,21 @@ public class Compiler {
 			log.info("================================================");
 			Tab.dump();
 			
-			
-			if(!p.errorDetected && sa.passed()) {
-				//generisanje koda 
-				File objFile = new File("test/program.obj");
-				if(objFile.exists())objFile.delete();
-				CodeGenerator cg = new CodeGenerator();
-				prog.traverseBottomUp(cg);
-				Code.dataSize = sa.nVars;
-				Code.mainPc = cg.getMainPc();
-				Code.write(new FileOutputStream(objFile));
-				log.info("Generisanje uspesno zavrseno!");
-			}else {
-				log.error("Parsiranje NIJE uspesno zavrseno!");
-			}
-			
+		
+				if(!p.errorDetected && sa.passed()) {
+					//generisanje koda 
+					File objFile = new File("test/program.obj");
+					if(objFile.exists())objFile.delete();
+					CodeGenerator cg = new CodeGenerator();
+					prog.traverseBottomUp(cg);
+					Code.dataSize = sa.nVars;
+					Code.mainPc = cg.getMainPc();
+					Code.write(new FileOutputStream(objFile));
+					log.info("Generisanje uspesno zavrseno!");
+				}else {
+					log.error("Parsiranje NIJE uspesno zavrseno!");
+				}
+	
 		} catch (Exception e) {
 			// TODO: handle exception
 		}

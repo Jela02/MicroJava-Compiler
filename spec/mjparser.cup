@@ -57,6 +57,7 @@ terminal MUL, DIV, MOD, PLUS, MINUS, ASSIGN, INC, DEC;
 terminal EQ, NEQ, GT, GTE, LT, LTE; 
 terminal SEMI, COMMA, COLON, QMARK, DOT;
 terminal OR, AND;
+terminal FINDANY, MAP, ARROW;
 
 terminal IF, ELSE, LEN;          
 terminal BREAK, RETURN, CONTINUE;     
@@ -79,17 +80,17 @@ nonterminal ConditionChoice;
 nonterminal DesignatorFactorMore;
 nonterminal MoreFactor;
 nonterminal EnumDecl, NumConstChoice, NumConstChoiceList;
-nonterminal Unary, SwitchToken;
+nonterminal SwitchToken;
 nonterminal EnumElemList, EnumElem, ElseToken, EnumDeclName;
 nonterminal ProgramName, ActParsBegin, CaseBegin;
 nonterminal ForInitializer, ForCondition, ForPostStatement;
 nonterminal ColonToken;
 
 nonterminal rs.etf.pp1.symboltable.concepts.Obj
-	Designator, DesignatorArrayName, MethodName,DesignatorArrayEnumName, AccessModifierName, DesignatorAccessField, DesignatorAccessFieldName;
+	Designator, DesignatorArrayName, MethodName,DesignatorArrayEnumName, AccessModifierName, DesignatorAccessField, DesignatorAccessFieldName, MapIterator;
 	
 nonterminal rs.etf.pp1.symboltable.concepts.Struct
-	Expr, ExprTern, ExprNonTern, ExprList, Factor, Term, ActPars, ActPar, ActParMore, CondFact, FactorSub, MulopFactorList, AddopTermList, ReturnType, CondTerm, CondTermList, CondFactList, Condition, Type;
+	Expr, ExprTern, ExprNonTern, Factor, Term, ActPars, ActPar, ActParMore, CondFact, MulopFactorList, AddopTermList, ReturnType, CondTerm, CondTermList, CondFactList, Condition, Type;
 
 precedence left ELSE;
 
@@ -268,6 +269,8 @@ ExprNonTern ::= (ExprNonTern) AddopTermList;
 AddopTermList ::= 	(AddopTermList_add) AddopTermList Addop Term
 					|
 					(AddopTermList_term) Term
+					|
+					(AddopTermListSub_term) MINUS Term
 					;
 
 Term ::= (Term) MulopFactorList;
@@ -278,13 +281,8 @@ MulopFactorList ::= (MulopFactorList_mul) MulopFactorList Mulop Factor
 					;
 /*-------------------------FAKTORI------------------------*/
 
-Unary ::= 	(Unary_minus) MINUS
-			|
-			(Unary_e) 
-			;
-Factor ::= (Factor) Unary FactorSub;
 
-FactorSub ::= 	(Factor_Num)  NUMBER
+Factor ::= 	(Factor_Num)  NUMBER
 				|
 				(Factor_Char)  CHARACTER
 				|
@@ -310,6 +308,10 @@ DesignatorFactorMore ::= 	(DesignatorFactorMore_withExpr) LBRACKET ActPars RBRAC
 	
 
 DesignatorStatement ::= 	(DesignatorStatement_assign) Designator Assignop Expr
+							|
+							(DesignatorStatement_findAny) Designator Assignop DesignatorAccessFieldName DOT FINDANY LPAREN Expr RPAREN
+							|
+							(DesignatorStatement_map) Designator Assignop DesignatorAccessFieldName DOT MAP LPAREN MapIterator ARROW Expr RPAREN
 							|
 							(DesignatorStatement_ActPars) Designator LPAREN ActPars RPAREN	
 							|	
@@ -344,7 +346,9 @@ DesignatorAccessFieldName ::= (DesignatorAccessFieldName) IDENT;
 AccessModifierName ::= 	(Enum_Access) IDENT
 						|
 						(Len_Access) LEN
-						;				
+						;
+
+MapIterator ::= (MapIterator) IDENT;				
 DesignatorArrayName ::= (DesignatorArrayName) IDENT;
 
 
@@ -400,4 +404,3 @@ NumConstChoice ::= (NumConstChoice_with) ASSIGN NUMBER
 					|
 					(NumConstChoice_e)
 					;
-

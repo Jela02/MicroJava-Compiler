@@ -26,7 +26,7 @@ public class SemAnalyzer extends VisitorAdaptor {
 	private Obj enumNode;
 	private HashMap<Integer, String> enumVars = new HashMap<>();
 	private Stack<List<Integer>> switchCase = new Stack<>();
-	private Boolean returnHappend;
+	private boolean returnHappend = false;
 
 	private int loopCnt = 0;
 	private int switchLoop;
@@ -57,6 +57,25 @@ public class SemAnalyzer extends VisitorAdaptor {
 	
 	public boolean passed() {
 		return !errorDetected;
+	}
+
+	private boolean isValidObj(Obj obj) {
+		return obj != null && obj != Tab.noObj;
+	}
+
+	private boolean isBuiltInType(Struct type) {
+		return type != null
+				&& (type.equals(Tab.intType)
+						|| type.equals(Tab.charType)
+						|| type.equals(boolType));
+	}
+
+	private boolean isOneDimensionalBuiltInArray(Struct type) {
+		return type != null
+				&& type.getKind() == Struct.Array
+				&& type.getElemType() != null
+				&& type.getElemType().getKind() != Struct.Array
+				&& isBuiltInType(type.getElemType());
 	}
 	
 
@@ -165,8 +184,8 @@ public class SemAnalyzer extends VisitorAdaptor {
 	/*METHOD DECLARATIONS*/
 	@Override
 	public void visit(MethodName methodName) {
-		methodName.obj = currentMethod = Tab.insert(Obj.Meth, methodName.getI2(), currentType); // ispravi za return koji nije void 
-		
+		methodName.obj = currentMethod = Tab.insert(Obj.Meth, methodName.getI2(), currentType); // ispravi za return koji nije void
+		returnHappend = false;
 		Tab.openScope();
 		if( methodName.getI2().equalsIgnoreCase("main") && currentType == Tab.noType) {
 			mainMethod = currentMethod;
@@ -187,8 +206,8 @@ public class SemAnalyzer extends VisitorAdaptor {
 	public void visit(ReturnType_void returnType_void) {
 		currentType = Tab.noType;
 	}
-	@Override 
-	public void visit(ReturnType rt) {
+	@Override
+	public void visit(ReturnType_concrete rt) {
 		rt.struct = currentType;
 	}
 	
@@ -350,20 +369,33 @@ public class SemAnalyzer extends VisitorAdaptor {
 			report_info("Pristup elementu niza " + designator.getDesignatorArrayName().obj.getName() + "[Kind:" + designator.obj.getKind()+"]", designator);
 		}
 	}
+
+	@Override
+	public void visit(MapIterator mapIterator) {
+		Obj iteratorObj = Tab.find(mapIterator.getI1());
+		if(iteratorObj == Tab.noObj || iteratorObj.getKind() != Obj.Var) {
+			report_error("Map identifikator mora biti deklarisana lokalna ili globalna promjenljiva: "
+					+ mapIterator.getI1(), mapIterator);
+			mapIterator.obj = Tab.noObj;
+		} else {
+			mapIterator.obj = iteratorObj;
+		}
+	}
 	
 	/*FACTORs -----------------*/
 	@Override
 	public void visit(Designator_Dot designator) {
-		var currentObj = Tab.find(designator.getDesignatorAccessFieldName().getI1());
-		var currentAccessField = designator.getAccessModifierName();	
+		Obj currentObj = designator.getDesignatorAccessFieldName().obj;
+		var currentAccessField = designator.getAccessModifierName();
+		if(currentObj == Tab.noObj) {
+			designator.obj = Tab.noObj;
+			return;
+		}
 		if(currentAccessField instanceof Enum_Access) {
 				
 			var currentAccessFieldName = ((Enum_Access)designator.getAccessModifierName()).getI1();
 			
-			if(currentObj == Tab.noObj) {
-				report_error("Pristup nedefinisanoj varijabli " + currentObj.getName(), designator );
-				designator.obj = Tab.noObj;
-			}else if(currentObj.getType().getKind() != Struct.Enum) {
+			if(currentObj.getType().getKind() != Struct.Enum) {
 				report_error("Nemoguc pristup", designator );
 				designator.obj = Tab.noObj;
 			}
@@ -385,11 +417,7 @@ public class SemAnalyzer extends VisitorAdaptor {
 				}
 			}
 		}else if(currentAccessField instanceof Len_Access) {
-			if(currentObj == Tab.noObj) {
-				designator.obj = Tab.noObj;
-				report_error("Nepostojeci niz", designator);
-			}
-			else if(currentObj.getType().getKind() != Struct.Array) {
+			if(currentObj.getType().getKind() != Struct.Array) {
 				designator.obj = Tab.noObj;
 				report_error("Nemoguce izvrsiti metodu length nad ovim tipom podataka", designator);
 			} else {
@@ -401,23 +429,15 @@ public class SemAnalyzer extends VisitorAdaptor {
 	}
 	@Override
 	public void visit(DesignatorAccessFieldName designator) {
-		Obj arrObj = Tab.find(designator.getI1());
-		if(arrObj == Tab.noObj) {
+		Obj currentObj = Tab.find(designator.getI1());
+		if(currentObj == Tab.noObj) {
+			report_error("Pristup nedefinisanom simbolu " + designator.getI1(), designator);
 			designator.obj = Tab.noObj;
-		}else if(arrObj.getType().getKind() == Struct.Enum){
-			designator.obj = Tab.noObj;
+		} else {
+			designator.obj = currentObj;
 		}
-		else if(arrObj.getKind() != Obj.Var
-			|| arrObj.getType().getKind() != Struct.Array 
-			) {
-		report_error("Neadekvatna promjenljiva " + designator.getI1(), designator);
-		designator.obj = Tab.noObj;
-		}else if(arrObj.getType().getKind() == Struct.Array) {
-			designator.obj = arrObj;
-		}
-		
 	}
-	
+
 	@Override
 	public void visit(Factor_Num numFactor) {
 		numFactor.struct = Tab.intType;
@@ -499,21 +519,6 @@ public class SemAnalyzer extends VisitorAdaptor {
 	}
 
 	
-	@Override
-	public void visit(Factor factor) {
-		if(factor.getUnary() instanceof Unary_minus) {
-			if(factor.getFactorSub().struct.equals(Tab.intType)) { // vrati se ovdje
-				factor.struct = Tab.intType;
-			}
-			else {
-				report_error("Negacije ne int vrijednosti",factor);
-				factor.struct = Tab.noType;
-			}
-		}else {
-			factor.struct = factor.getFactorSub().struct;
-		}
-	}
-	
 	// expr
 	
 	@Override
@@ -542,6 +547,17 @@ public class SemAnalyzer extends VisitorAdaptor {
 	public void visit(AddopTermList_term term) {
 		term.struct = term.getTerm().struct;
 	}
+
+	@Override
+	public void visit(AddopTermListSub_term term) {
+		Struct operandType = term.getTerm().struct;
+		if(operandType.equals(Tab.intType)) {
+			term.struct = Tab.intType;
+		} else {
+			report_error("Operator - se moze primijeniti samo na vrijednost tipa int", term);
+			term.struct = Tab.noType;
+		}
+	}
 	
 	@Override
 	public void visit(AddopTermList_add term) {
@@ -552,6 +568,7 @@ public class SemAnalyzer extends VisitorAdaptor {
 			term.struct= Tab.intType;
 		}else {
 			report_error("addop operacija ne int vrijednosti ", term);
+			term.struct = Tab.noType;
 		}
 	}
 	@Override
@@ -601,6 +618,67 @@ public class SemAnalyzer extends VisitorAdaptor {
 			    report_error("Neadekvatna dodjela vrijednosti u promjenljivu " 
 			        + statement.getDesignator().obj.getName(), statement);
 			}
+	}
+
+
+	@Override
+	public void visit(DesignatorStatement_findAny statement) {
+		Obj destination = statement.getDesignator().obj;
+		Obj source = statement.getDesignatorAccessFieldName().obj;
+		Struct expressionType = statement.getExpr().struct;
+
+		if(!isValidObj(destination) || !isValidObj(source)) {
+			return;
+		}
+
+		if(destination.getKind() != Obj.Var || !destination.getType().equals(boolType)) {
+			report_error("Lijevi designator operacije findAny mora biti promjenljiva tipa bool", statement);
+		}
+
+		if(!isOneDimensionalBuiltInArray(source.getType())) {
+			report_error("Desni designator operacije findAny mora biti jednodimenzionalni niz ugradjenog tipa", statement);
+			return;
+		}
+
+		Struct elementType = source.getType().getElemType();
+		if(!expressionType.equals(elementType)) {
+			report_error("Tip izraza u findAny mora biti isti kao tip elemenata niza", statement);
+		}
+	}
+
+	@Override
+	public void visit(DesignatorStatement_map statement) {
+		Obj destination = statement.getDesignator().obj;
+		Obj source = statement.getDesignatorAccessFieldName().obj;
+		Obj iterator = statement.getMapIterator().obj;
+		Struct expressionType = statement.getExpr().struct;
+
+		if(!isValidObj(destination) || !isValidObj(source)) {
+			return;
+		}
+
+		boolean destinationIsValidArray = isOneDimensionalBuiltInArray(destination.getType());
+		if(destination.getKind() != Obj.Var || !destinationIsValidArray) {
+			report_error("Lijevi designator operacije map mora biti prethodno deklarisan jednodimenzionalni niz ugradjenog tipa", statement);
+		}
+
+		boolean sourceIsValidArray = isOneDimensionalBuiltInArray(source.getType());
+		if(!sourceIsValidArray) {
+			report_error("Desni designator operacije map mora biti jednodimenzionalni niz ugradjenog tipa", statement);
+			return;
+		}
+
+		Struct sourceElementType = source.getType().getElemType();
+		if(isValidObj(iterator) && !iterator.getType().equals(sourceElementType)) {
+			report_error("Map identifikator mora biti istog tipa kao elementi izvornog niza", statement);
+		}
+
+		if(!isBuiltInType(expressionType)) {
+			report_error("Izraz operacije map na nivou B mora imati ugradjeni tip", statement);
+		} else if(destinationIsValidArray
+				&& !destination.getType().getElemType().equals(expressionType)) {
+			report_error("Tip izraza operacije map mora odgovarati tipu elemenata odredisnog niza", statement);
+		}
 	}
 	public void visit(DesignatorStatement_inc statement) {
 		var type = statement.getDesignator().obj.getType();
@@ -665,7 +743,7 @@ public class SemAnalyzer extends VisitorAdaptor {
 		var kind = statement.getDesignator().obj.getKind();
 		if(kind != Obj.Var && kind != Obj.Elem ){
 			report_error("Dodjela u neadekvatnu promjenljivu" +statement.getDesignator().obj.getName(), statement);
-		}else if (!type.equals(Tab.intType) && !type.equals(Tab.charType) && type.equals(boolType) ){
+		}else if (!type.equals(Tab.intType) && !type.equals(Tab.charType) && !type.equals(boolType) ){
 			report_error("Neodgovarjajuci tip promjenljive" + statement.getDesignator().obj.getName() +statement.getDesignator().obj.getName(), statement);
 		}
 	}

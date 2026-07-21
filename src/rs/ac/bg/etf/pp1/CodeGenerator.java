@@ -21,6 +21,10 @@ public class CodeGenerator extends VisitorAdaptor
 	private int skipColon;
 	private int forConditionStartAddr;
 	private int endFor;
+
+	/* Stanje koje koriste samo novi map AST cvorovi. */
+	private final Stack<Integer> mapLoopStartStack = new Stack<>();
+	private final Stack<Integer> mapExitJumpStack = new Stack<>();
 	
 	public CodeGenerator() {
 		generateOrdMethod();
@@ -56,7 +60,16 @@ public class CodeGenerator extends VisitorAdaptor
 			return Code.le;
 		}else return 0;
 	}
-	
+
+
+	private void emitMapFindArrayLoad(Struct elementType) {
+		Code.put(elementType.equals(Tab.charType) ? Code.baload : Code.aload);
+	}
+
+	private void emitMapFindArrayStore(Struct elementType) {
+		Code.put(elementType.equals(Tab.charType) ? Code.bastore : Code.astore);
+	}
+
 	@Override
 	public void visit(MethodName name) {
 		name.obj.setAdr(Code.pc);//bitno da se ovo uradi prije enter instrukcije, pocetna adresa metode
@@ -137,12 +150,7 @@ public class CodeGenerator extends VisitorAdaptor
 	public void visit(Factor_Designator fact) {
 		if (!(fact.getDesignator() instanceof Designator_Dot)) Code.load(fact.getDesignator().obj);
 	}
-	@Override
-	public void visit(Factor factor) {
-		if(factor.getUnary() instanceof Unary_minus ) {
-			Code.put(Code.neg);
-		}
-	}
+
 	@Override 
 	public void visit(Factor_NewArray factor) {
 		Code.put(Code.newarray);
@@ -177,6 +185,188 @@ public class CodeGenerator extends VisitorAdaptor
 	public void visit(DesignatorStatement_assign ds) {
 		Code.store(ds.getDesignator().obj);
 	}
+
+
+
+	@Override
+	public void visit(DesignatorStatement_findAny statement) {
+		Obj destination = statement.getDesignator().obj;
+		Struct elementType = statement.getDesignatorAccessFieldName().obj
+				.getType().getElemType();
+
+		/*
+		 * Poslije obilaska djece stek je:
+		 *     sourceArray, Expr
+		 *
+		 * Lijeva bool promjenljiva privremeno cuva vrijednost izraza.
+		 * Na steku kroz petlju ostaju sourceArray i index.
+		 */
+		Code.store(destination);      // stek: sourceArray
+		Code.loadConst(0);            // stek: sourceArray, index
+
+		int loopStart = Code.pc;
+
+		/*
+		 * Provjera index < sourceArray.length uz cuvanje sourceArray/index.
+		 * Prije skoka stek je sourceArray, index, length.
+		 */
+		Code.put(Code.dup2);          // source, index, source, index
+		Code.put(Code.pop);           // source, index, source
+		Code.put(Code.arraylength);   // source, index, length
+		Code.put(Code.dup2);          // source, index, length, index, length
+		Code.putFalseJump(Code.lt, 0);
+		int notFoundJump = Code.pc - 2;
+
+		Code.put(Code.pop);           // izbaci sacuvani length
+
+		// sourceArray[index]
+		Code.put(Code.dup2);
+		emitMapFindArrayLoad(elementType);
+
+		// sourceArray[index] == Expr
+		Code.load(destination);
+		Code.putFalseJump(Code.eq, 0);
+		int nextElementJump = Code.pc - 2;
+
+		Code.loadConst(1);
+		Code.store(destination);
+		Code.put(Code.pop);           // index
+		Code.put(Code.pop);           // sourceArray
+		Code.putJump(0);
+		int endJump = Code.pc - 2;
+
+		Code.fixup(nextElementJump);
+		Code.loadConst(1);
+		Code.put(Code.add);           // index++
+		Code.putJump(loopStart);
+
+		/* Kod neuslovljenog izlaska stek je sourceArray, index, length. */
+		Code.fixup(notFoundJump);
+		Code.put(Code.pop);           // length
+		Code.put(Code.pop);           // index
+		Code.put(Code.pop);           // sourceArray
+		Code.loadConst(0);
+		Code.store(destination);
+
+		Code.fixup(endJump);
+	}
+
+	@Override
+	public void visit(MapIterator mapIterator) {
+		DesignatorStatement_map statement =
+				(DesignatorStatement_map) mapIterator.getParent();
+		Struct sourceElementType = statement.getDesignatorAccessFieldName().obj
+				.getType().getElemType();
+		Struct destinationElementType = statement.getDesignator().obj
+				.getType().getElemType();
+
+		/*
+		 * DesignatorAccessFieldName je ostavio sourceArray na steku.
+		 * Iterator se samo tokom inicijalizacije koristi za cuvanje reference.
+		 */
+		Code.store(mapIterator.obj);
+
+		/*
+		 * Pomocni heap okvir je int[3]:
+		 *   frame[0] = sourceArray
+		 *   frame[1] = destinationArray
+		 *   frame[2] = index
+		 *
+		 * Referenca frame-a ostaje na steku tokom cijele map petlje.
+		 */
+		Code.loadConst(3);
+		Code.put(Code.newarray);
+		Code.put(1);
+
+		// frame[0] = sourceArray
+		Code.put(Code.dup);
+		Code.loadConst(0);
+		Code.load(mapIterator.obj);
+		Code.put(Code.astore);
+
+		// frame[1] = new DestinationType[sourceArray.length]
+		Code.put(Code.dup);
+		Code.loadConst(1);
+		Code.load(mapIterator.obj);
+		Code.put(Code.arraylength);
+		Code.put(Code.newarray);
+		Code.put(destinationElementType.equals(Tab.charType) ? 0 : 1);
+		Code.put(Code.astore);
+
+		// frame[2] = 0
+		Code.put(Code.dup);
+		Code.loadConst(2);
+		Code.loadConst(0);
+		Code.put(Code.astore);
+
+		int loopStart = Code.pc;
+		mapLoopStartStack.push(loopStart);
+
+		/* iterator = frame[2], odnosno trenutni indeks. */
+		Code.put(Code.dup);
+		Code.loadConst(2);
+		Code.put(Code.aload);
+		Code.store(mapIterator.obj);
+
+		/* while(frame[0].length > iterator) */
+		Code.put(Code.dup);
+		Code.loadConst(0);
+		Code.put(Code.aload);
+		Code.put(Code.arraylength);
+		Code.load(mapIterator.obj);
+		Code.putFalseJump(Code.gt, 0);
+		mapExitJumpStack.push(Code.pc - 2);
+
+		/* iterator = frame[0][frame[2]] */
+		Code.put(Code.dup);
+		Code.loadConst(0);
+		Code.put(Code.aload);
+		Code.load(mapIterator.obj);
+		emitMapFindArrayLoad(sourceElementType);
+		Code.store(mapIterator.obj);
+
+		/*
+		 * Pripremi destinationArray i index ispod rezultata Expr-a.
+		 * Stek prije obilaska Expr-a:
+		 *     frame, destinationArray, index
+		 */
+		Code.put(Code.dup);
+		Code.loadConst(1);
+		Code.put(Code.aload);          // frame, destinationArray
+		Code.put(Code.dup2);           // frame, dest, frame, dest
+		Code.put(Code.pop);            // frame, dest, frame
+		Code.loadConst(2);
+		Code.put(Code.aload);          // frame, dest, index
+	}
+
+	@Override
+	public void visit(DesignatorStatement_map statement) {
+		Struct destinationElementType = statement.getDesignator().obj
+				.getType().getElemType();
+
+		/* Stek: frame, destinationArray, index, ExprResult */
+		emitMapFindArrayStore(destinationElementType);
+
+		/* frame[2] = frame[2] + 1 */
+		Code.put(Code.dup);
+		Code.loadConst(2);
+		Code.put(Code.dup2);
+		Code.put(Code.aload);
+		Code.loadConst(1);
+		Code.put(Code.add);
+		Code.put(Code.astore);
+
+		Code.putJump(mapLoopStartStack.pop());
+		Code.fixup(mapExitJumpStack.pop());
+
+		/* destination = frame[1], zatim ukloni frame sa steka. */
+		Code.put(Code.dup);
+		Code.loadConst(1);
+		Code.put(Code.aload);
+		Code.store(statement.getDesignator().obj);
+		Code.put(Code.pop);
+	}
+
 	@Override
 	public void visit(DesignatorStatement_inc ds){
 		if(ds.getDesignator().obj.getKind() == Obj.Elem) {
@@ -214,6 +404,12 @@ public class CodeGenerator extends VisitorAdaptor
 		}else if(atla.getAddop() instanceof Addop_minus) {
 			Code.put(Code.sub);
 		}
+	}
+
+
+	@Override
+	public void visit(AddopTermListSub_term term) {
+		Code.put(Code.neg);
 	}
 	@Override
 	public void visit(MulopFactorList_mul atla) {
